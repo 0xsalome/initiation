@@ -4,11 +4,11 @@
 
 import { useEffect, useRef } from "react";
 import { createHeroScrollPacer } from "@/lib/portal/heroScrollPacer";
-import { heroScrollGateMs } from "@/lib/portal/heroScrollGate";
+import { createHeroWheelFilter, heroScrollGateMs } from "@/lib/portal/heroScrollGate";
 import "./typography-hero-bridge.css";
 
 type HeroWindow = Window & {
-  henkakuGatewayMoveIntent?: (delta: number) => boolean;
+  henkakuGatewayMoveIntent?: (delta: number, source?: "wheel") => boolean;
   henkakuGatewayReset?: () => void;
   henkakuGatewayScrollIntent?: () => boolean;
   henkakuGatewayReverseIntent?: () => boolean;
@@ -72,6 +72,7 @@ export function TypographyHeroBridge() {
       if (reducedMotion.matches || !visible()) return false;
       if (startedAt === null) {
         startedAt = performance.now();
+        ignoreWheel(0, startedAt);
         assembled = true;
         child()?.henkakuAssemble?.();
         return true;
@@ -97,9 +98,13 @@ export function TypographyHeroBridge() {
       if (window.scrollY >= end - 1 || window.scrollY <= start) stopMotion();
       else motionFrame = requestAnimationFrame(animate);
     };
-    const move = (delta: number) => {
+    const ignoreWheel = createHeroWheelFilter();
+    const move = (delta: number, source?: "wheel") => {
       if (!delta || reducedMotion.matches) return false;
       const { start, distance, end } = bounds();
+      // Filter before both reverse() and the pacer, which can also trigger onScroll.
+      if (source === "wheel" && assembled && window.scrollY >= start && progress() <= .02
+        && ignoreWheel(delta, performance.now())) return true;
       if (window.scrollY < start || window.scrollY >= end - 1 || (delta < 0 && window.scrollY <= start)) {
         stopMotion();
         if (delta < 0) reverse();
@@ -124,7 +129,7 @@ export function TypographyHeroBridge() {
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.defaultPrevented) return;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
-      if (move(event.deltaY * unit)) event.preventDefault();
+      if (move(event.deltaY * unit, "wheel")) event.preventDefault();
     };
     const onTouchStart = (event: TouchEvent) => { touchY = event.touches[0]?.clientY ?? null; };
     const onTouchMove = (event: TouchEvent) => {

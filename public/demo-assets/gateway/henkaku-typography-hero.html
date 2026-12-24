@@ -176,7 +176,7 @@
         if (event.ctrlKey || event.defaultPrevented) return;
         if (window.frameElement && typeof window.parent.henkakuGatewayMoveIntent === 'function') {
           const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.parent.innerHeight : 1;
-          if (window.parent.henkakuGatewayMoveIntent(event.deltaY * unit)) event.preventDefault();
+          if (window.parent.henkakuGatewayMoveIntent(event.deltaY * unit, 'wheel')) event.preventDefault();
           return;
         }
         if (event.deltaY < 0) {
