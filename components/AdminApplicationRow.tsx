@@ -5,9 +5,10 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
 import { AdminApplicationHistory } from "@/components/AdminApplicationHistory";
+import { AdminSafeHandoff } from "@/components/AdminSafeHandoff";
 import { fieldLabel } from "@/lib/applicationEventLabels";
 import type { EventByField } from "@/lib/domain/applicationEvents";
-import type { ApplicationEvent, ApplicationWithMember, StatusField } from "@/lib/domain/types";
+import type { ApplicationEvent, ApplicationWithMember, SafeTransactionLink, StatusField } from "@/lib/domain/types";
 import { transitionApplication } from "@/app/admin/actions";
 import { formatJst } from "@/lib/datetime";
 import { buttonStyles, inputStyles } from "@/lib/ui";
@@ -19,11 +20,13 @@ export function AdminApplicationRow({
   reasons = {},
   txIds = {},
   events = [],
+  safeLinks = {},
 }: {
   application: ApplicationWithMember;
   reasons?: EventByField;
   txIds?: EventByField;
   events?: ApplicationEvent[];
+  safeLinks?: Partial<Record<SafeTransactionLink["step"], SafeTransactionLink>>;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [txId, setTxId] = useState("");
@@ -74,6 +77,8 @@ export function AdminApplicationRow({
       <td className="px-4 py-4 font-semibold text-foreground">{application.allowlistStatus}</td>
       <td className="px-4 py-4 font-semibold text-foreground">{application.distributionStatus}</td>
       <td className="min-w-[28rem] px-4 py-4">
+        {/* 承認後は、どのSafeで何を入力するかを操作欄の上に出す(Issue #137)。 */}
+        <AdminSafeHandoff application={application} safeLinks={safeLinks} />
         <div className="flex flex-wrap items-center gap-2">
           {(review === "pending" || review === "needs_info") && (
             <>

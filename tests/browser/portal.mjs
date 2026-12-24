@@ -127,19 +127,10 @@ async function replay(action, body = action.body) {
 
 try {
   await page.goto(origin);
-  await page.getByRole("button", { name: "イントロをスキップ", exact: true }).click();
-  await page.locator("dialog").waitFor({ state: "hidden" });
-  const home = page.frameLocator('iframe[title="HENKAKU トップページ"]');
+  const home = page.locator(".pd-inline-gateway");
   await visible(home.locator('a[href="/setup"]'));
-  await home.getByRole("button", { name: "イントロを再生", exact: true }).click();
-  await page.getByRole("button", { name: "暗号化＋泡", exact: true }).click();
-  const encrypted = page.frameLocator('iframe[title="暗号化と泡のイントロ（比較用）"]');
-  const portalLink = encrypted.locator('a[href="/"]').last();
-  await portalLink.focus();
-  await portalLink.click();
-  await page.locator("dialog").waitFor({ state: "hidden" });
   assert.equal(await home.locator("#frequency-title").count(), 1);
-  assert.match(await home.locator(".frequency-disclaimer").innerText(), /ListenBrainz全体の公開ランキング/);
+  assert.match(await home.locator(".frequency-disclaimer").innerText(), /架空のサンプル/);
   await screenshot("home-desktop");
   await screenshot("home-mobile-dark", 360, "dark");
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -253,13 +244,26 @@ await page.getByRole("link", { name: "回答を見直す →", exact: true }).cl
 await page.waitForURL(`${origin}/initiation?edit=1`);
 await page.getByLabel("あなたを、なんとお呼びしたらいいですか？").waitFor();
 await page.getByRole("link", { name: "My passport ↗", exact: true }).click();
+  const applyButton = page.getByRole("button", { name: "申請する", exact: true });
+  await applyButton.click();
+  await page.getByRole("alert").filter({ hasText: "Discordのユーザー名を登録してください" }).waitFor();
+  assert.equal((await rows("applications", idA)).length, 0);
+
+  const discordField = page.getByLabel("DISCORD / 連絡先", { exact: true });
+  const discordUsername = "portal_test_traveller";
+  await discordField.fill(discordUsername);
+  await page.getByRole("button", { name: "Discord名を登録する", exact: true }).click();
+  await page.getByRole("button", { name: "Discord名を更新する", exact: true }).waitFor();
+  await page.reload();
+  assert.equal(await discordField.inputValue(), discordUsername);
+
   let applyAction;
   page.on("request", (request) => {
     if (request.url() === `${origin}/passport` && request.method() === "POST") applyAction = { url: request.url(), id: request.headers()["next-action"], body: request.postData() };
   });
-  await failedAction("/passport", page.getByRole("button", { name: "申請する", exact: true }), "申請結果を確認できませんでした");
+  await failedAction("/passport", applyButton, "申請結果を確認できませんでした");
   assert.equal((await rows("applications", idA)).length, 0);
-  await page.getByRole("button", { name: "申請する", exact: true }).click();
+  await applyButton.click();
   await textPresent("審査待ち");
   const applicationRequest = { ...applyAction };
   await replay(applicationRequest);
@@ -268,7 +272,7 @@ await page.getByRole("link", { name: "My passport ↗", exact: true }).click();
   await screenshot("passport-mobile-dark", 360, "dark");
   await page.goto(`${origin}/apply`);
   await textPresent("審査待ち");
-  console.log("PASS journey/passport: failure recovery, reload/resume, five versioned server entries and re-answer persistence, application and duplicate prevention");
+  console.log("PASS journey/passport: failure recovery, reload/resume, five versioned server entries and re-answer persistence, required Discord name and persistence, application and duplicate prevention");
 
   await page.getByRole("link", { name: "Community", exact: true }).click();
   let checkinAction;

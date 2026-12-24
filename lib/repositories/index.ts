@@ -9,6 +9,8 @@ import type {
   Checkin,
   Member,
   ProgressEntry,
+  SafeTransactionLink,
+  SafeTxStatus,
   StatusField,
 } from "@/lib/domain/types";
 
@@ -51,6 +53,45 @@ export interface ApplicationRepository {
   }): Promise<void>;
 }
 
+/** 申請の工程に紐付けたSafeの取引(Issue #137)。ここへの書き込みは申請の状態を変えない。 */
+export interface SafeTransactionRepository {
+  /**
+   * 取引を工程へ紐付ける。再試行と置換は行を追加し、既存の行は書き換えない。
+   * 同じ提案ID(safeTxHash)がすでに紐付いている場合は DuplicateSafeTransactionError を投げる。
+   * その工程に紐付いた行の数が expectedLinkCount と異なる場合(確かめた後に別の紐付けがあった場合)は、
+   * 保存せずに SafeLinkConflictError を投げる。
+   */
+  link(params: {
+    applicationId: string;
+    step: SafeTransactionLink["step"];
+    safeAddress: string;
+    safeTxHash: string;
+    safeNonce: number;
+    txHash: string | null;
+    observedStatus: SafeTxStatus;
+    linkedBy: Address;
+    expectedLinkCount: number;
+  }): Promise<SafeTransactionLink>;
+  /** 指定した申請に紐付いた取引を、紐付けた時刻の新しい順で返す。 */
+  listByApplications(applicationIds: string[]): Promise<SafeTransactionLink[]>;
+  /**
+   * 照合した取引 `safeTransactionId` を根拠に、工程の完了を記録する(状態更新と監査記録)。
+   * 取引がいまも工程の現在の紐付けで、照合済み・tx hashが一致することを、同じDBトランザクションで確かめる。
+   * 確かめられなければ SafeLinkChangedError、申請の状態が expectedStatus でなければ ConcurrentTransitionError を投げ、何も書き換えない。
+   */
+  confirmStep(params: {
+    applicationId: string;
+    field: SafeTransactionLink["step"];
+    toStatus: string;
+    expectedStatus: string;
+    actorAddress: Address;
+    txId: string;
+    safeTransactionId: string;
+  }): Promise<void>;
+  /** 取得できた状態を記録する。取得に失敗したときは呼ばない(最後に確認できた状態と時刻を残す)。 */
+  recordObservation(params: { id: string; observedStatus: SafeTxStatus; txHash: string | null }): Promise<void>;
+}
+
 export interface CheckinRepository {
   checkinToday(memberId: string): Promise<{ created: boolean; checkin: Checkin }>;
   /** その日の行の一言を上書きする。本人の行だけを対象にするため memberId も絞り込む。 */
@@ -71,10 +112,39 @@ export interface RateLimitRepository {
   }): Promise<boolean>;
 }
 
+export interface HealthRepository {
+  /** 実DBへ読み取り専用の軽量な問い合わせを1回行う。失敗・中断時は例外を投げる。 */
+  ping(signal: AbortSignal): Promise<void>;
+}
+
 export class DuplicateApplicationError extends Error {
   constructor(message = "active application already exists") {
     super(message);
     this.name = "DuplicateApplicationError";
+  }
+}
+
+/** 完了を確定しようとした取引が、記録の時点で工程の現在の紐付けでなかった(照合中に紐付け直された等)ことを示す。 */
+export class SafeLinkChangedError extends Error {
+  constructor(message = "the verified safe transaction is no longer the step's current link") {
+    super(message);
+    this.name = "SafeLinkChangedError";
+  }
+}
+
+/** 紐付けを確かめた後、保存するまでの間に、同じ申請・工程へ別の取引が紐付けられたことを示す。 */
+export class SafeLinkConflictError extends Error {
+  constructor(message = "another safe transaction was linked to the step") {
+    super(message);
+    this.name = "SafeLinkConflictError";
+  }
+}
+
+/** その提案ID(safeTxHash)が、すでにいずれかの申請・工程に紐付いていることを示す。 */
+export class DuplicateSafeTransactionError extends Error {
+  constructor(message = "safe transaction is already linked") {
+    super(message);
+    this.name = "DuplicateSafeTransactionError";
   }
 }
 
@@ -90,8 +160,10 @@ export type Repositories = {
   members: MemberRepository;
   progress: ProgressRepository;
   applications: ApplicationRepository;
+  safeTransactions: SafeTransactionRepository;
   checkins: CheckinRepository;
   rateLimits: RateLimitRepository;
+  health: HealthRepository;
 };
 
 export function getRepositories(): Repositories {
