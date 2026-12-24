@@ -33,7 +33,7 @@ try {
         await page.locator('.frequency-entry').nth(3).waitFor();
         await page.getByRole('button', { name: theme === 'light' ? 'ライトモード' : 'ダークモード', exact: true }).click();
         const frame = page.frameLocator('iframe[title="文字で描く変革"]');
-        const gate = width <= 820 ? 1460 : 810;
+        const gate = 540;
         for (const input of ['wheel', 'touch', 'keyboard', 'parent-keyboard', 'focused-sheet', 'ArrowDown', 'Space', 'End']) {
           await page.waitForTimeout(500);
           await page.evaluate(() => window.henkakuGatewayReset());

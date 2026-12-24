@@ -27,7 +27,6 @@ export function TypographyHeroBridge() {
   useEffect(() => {
     const heroWindow = window as HeroWindow;
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-    const narrowScreen = matchMedia("(max-width: 820px)");
     let startedAt: number | null = null;
     let assembled = false;
     let previousScrollY = window.scrollY;
@@ -78,7 +77,7 @@ export function TypographyHeroBridge() {
         child()?.henkakuAssemble?.();
         return true;
       }
-      return performance.now() - startedAt < heroScrollGateMs(narrowScreen.matches);
+      return performance.now() - startedAt < heroScrollGateMs;
     };
     const reverse = () => {
       if (!visible() || progress() > .02 || !assembled) return false;

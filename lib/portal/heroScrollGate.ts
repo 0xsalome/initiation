@@ -1,8 +1,5 @@
-// Match the assembly animation's 820px breakpoint.
-export function heroScrollGateMs(isNarrowScreen: boolean): number {
-  // Trim only the completed-kanji pause; keep assembly duration and zoom pacing intact.
-  return isNarrowScreen ? 1460 : 810;
-}
+// Assembly duration plus the completed-kanji pause at every viewport width.
+export const heroScrollGateMs = 220 + 320;
 
 // Count small wheel deltas from the same gesture so a slow reversal still works.
 export function createHeroWheelFilter() {

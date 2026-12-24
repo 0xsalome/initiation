@@ -8,7 +8,7 @@ export function createHeroScrollPacer() {
       pending = Math.max(-limit, Math.min(limit, pending + delta));
     },
     advance(elapsedMs: number, distance: number) {
-      const limit = distance * Math.min(32, Math.max(0, elapsedMs)) / 1600;
+      const limit = distance * Math.min(32, Math.max(0, elapsedMs)) / 1200;
       const step = Math.sign(pending) * Math.min(Math.abs(pending), limit);
       pending -= step;
       return step;

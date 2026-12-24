@@ -2,14 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createHeroWheelFilter, heroScrollGateMs } from "@/lib/portal/heroScrollGate";
 
 describe("Gateway hero handoff", () => {
-  it("keeps the completed kanji visible for about 0.45 seconds on desktop", () => {
-    expect(heroScrollGateMs(false)).toBe(810);
+  it("allows 320ms for viewing after 220ms of assembly at every width", () => {
+    expect(heroScrollGateMs - 220).toBe(320);
   });
-
-  it("keeps narrow-screen assembly intact with a shorter completed-kanji pause", () => {
-    expect(heroScrollGateMs(true)).toBe(1460);
-  });
-
 });
 
 describe("hero wheel reversal", () => {

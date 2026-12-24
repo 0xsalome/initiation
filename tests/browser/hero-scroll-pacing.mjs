@@ -15,6 +15,29 @@ try {
     const page = await context.newPage();
     await page.goto('http://localhost:3102');
     await page.waitForFunction(() => typeof window.henkakuGatewayMoveIntent === 'function');
+    const narrow = width <= 820;
+    const assembly = 220;
+    const gate = assembly + 320;
+    const hero = page.locator('.pd-typography-hero');
+    const panel = hero.locator('.pd-typography-hero-panel');
+    const travel = await hero.evaluate(el => el.offsetHeight) - await panel.evaluate(el => el.offsetHeight);
+    assert.equal(travel, narrow ? 963 : 1116);
+    await page.evaluate(() => window.henkakuGatewayMoveIntent(1));
+    const sheet = hero.frameLocator('iframe').locator('.sheet:not(.is-dispersed)');
+    await sheet.waitFor();
+    for (const selector of ['.motion-node', '.float-node']) {
+      const duration = await sheet.locator(selector).first().evaluate(el => getComputedStyle(el).transitionDuration);
+      assert.equal(parseFloat(duration) * 1000, assembly);
+    }
+    await page.waitForTimeout(gate + 50);
+    await page.evaluate(() => window.henkakuGatewayMoveIntent(100));
+    const expected = Math.min(100, travel * 0.1);
+    await page.waitForFunction(() => scrollY > 0);
+    await page.waitForTimeout(300);
+    const progress = await hero.evaluate(el => Number(el.style.getPropertyValue('--hero-progress')));
+    assert.ok(Math.abs(progress - expected / travel) < 0.006, `progress ${progress}, expected ${expected / travel}`);
+    console.log(`PASS ${width}: ${assembly}ms, travel ${travel}px, 100px input progress ${progress}`);
+    await page.evaluate(() => window.henkakuGatewayReset());
     // Simulate a 700px small viewport with taller browser content after toolbar collapse.
     if (width === 390) {
       await page.evaluate(async () => {
@@ -27,6 +50,8 @@ try {
         };
         try {
           window.henkakuGatewayReset();
+          // Only measure layout here. Avoid painting a direct jump to 5000x zoom.
+          panel.style.visibility = "hidden";
           hero.style.height = "1890px";
           panel.style.height = "700px";
           const halfway = await sample(595);
@@ -40,13 +65,15 @@ try {
         } finally {
           hero.style.removeProperty("height");
           panel.style.removeProperty("height");
+          panel.style.removeProperty("visibility");
           window.henkakuGatewayReset();
         }
       });
     }
+    console.log(`PASS ${width}: layout checks`);
     for (const target of ['parent', 'iframe']) {
       await page.evaluate(() => { window.henkakuGatewayReset(); window.henkakuGatewayMoveIntent(1); });
-      await page.waitForTimeout(width <= 820 ? 1800 : 1150);
+      await page.waitForTimeout(gate + 100);
       const result = await page.evaluate(async target => {
         const hero = document.querySelector('.pd-typography-hero');
         const distance = hero.getBoundingClientRect().height - hero.querySelector('.pd-typography-hero-panel').getBoundingClientRect().height;
