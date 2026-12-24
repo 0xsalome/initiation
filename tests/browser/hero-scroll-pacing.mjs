@@ -15,12 +15,41 @@ try {
     const page = await context.newPage();
     await page.goto('http://localhost:3102');
     await page.waitForFunction(() => typeof window.henkakuGatewayMoveIntent === 'function');
+    // Simulate a 700px small viewport with taller browser content after toolbar collapse.
+    if (width === 390) {
+      await page.evaluate(async () => {
+        const hero = document.querySelector(".pd-typography-hero");
+        const panel = hero.querySelector(".pd-typography-hero-panel");
+        const sample = async top => {
+          window.scrollTo({ top, behavior: "instant" });
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          return Number(hero.style.getPropertyValue("--hero-progress"));
+        };
+        try {
+          window.henkakuGatewayReset();
+          hero.style.height = "1890px";
+          panel.style.height = "700px";
+          const halfway = await sample(595);
+          const nearEnd = await sample(1150);
+          const active = window.henkakuGatewayScrollIntent();
+          const end = await sample(1190);
+          const released = !window.henkakuGatewayMoveIntent(1);
+          if (halfway !== 0.5 || nearEnd !== 0.9664 || !active || end !== 1 || !released)
+            throw new Error(JSON.stringify({halfway, nearEnd, active, end, released}));
+          return {halfway, nearEnd, active, end, released};
+        } finally {
+          hero.style.removeProperty("height");
+          panel.style.removeProperty("height");
+          window.henkakuGatewayReset();
+        }
+      });
+    }
     for (const target of ['parent', 'iframe']) {
       await page.evaluate(() => { window.henkakuGatewayReset(); window.henkakuGatewayMoveIntent(1); });
       await page.waitForTimeout(width <= 820 ? 1800 : 1150);
       const result = await page.evaluate(async target => {
         const hero = document.querySelector('.pd-typography-hero');
-        const distance = hero.getBoundingClientRect().height - innerHeight;
+        const distance = hero.getBoundingClientRect().height - hero.querySelector('.pd-typography-hero-panel').getBoundingClientRect().height;
         const frame = hero.querySelector('iframe').contentWindow;
         const receiver = target === 'iframe' ? frame : window;
         const wheel = deltaY => receiver.dispatchEvent(new receiver.WheelEvent('wheel', { deltaY, cancelable: true }));

@@ -21,6 +21,7 @@ type HeroFrame = Window & {
 
 export function TypographyHeroBridge() {
   const section = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -37,9 +38,13 @@ export function TypographyHeroBridge() {
     let previousTime: number | null = null;
     const bounds = () => {
       const rect = section.current?.getBoundingClientRect();
-      const start = (rect?.top ?? 0) + window.scrollY;
-      const distance = Math.max(1, (rect?.height ?? innerHeight) - innerHeight);
-      return { start, distance, end: start + distance };
+      // Sticky travel follows the 100svh panel even when browser chrome changes innerHeight.
+      const panelHeight = panel.current?.getBoundingClientRect().height ?? innerHeight;
+      const top = rect?.top ?? 0;
+      const start = top + window.scrollY;
+      const distance = Math.max(1, (rect?.height ?? panelHeight) - panelHeight);
+      const visible = Boolean(rect && top < innerHeight && rect.bottom > panelHeight);
+      return { start, distance, end: start + distance, top, visible };
     };
     const stopMotion = () => {
       pacer.reset();
@@ -49,14 +54,10 @@ export function TypographyHeroBridge() {
     };
     const child = () => frame.current?.contentWindow as HeroFrame | null;
     const progress = () => {
-      const rect = section.current?.getBoundingClientRect();
-      if (!rect) return 0;
-      return Math.min(1, Math.max(0, -rect.top / Math.max(1, rect.height - innerHeight)));
+      const { top, distance } = bounds();
+      return Math.min(1, Math.max(0, -top / distance));
     };
-    const visible = () => {
-      const rect = section.current?.getBoundingClientRect();
-      return Boolean(rect && rect.top < innerHeight && rect.bottom > innerHeight);
-    };
+    const visible = () => bounds().visible;
     const update = () => {
       ticking = false;
       const value = reducedMotion.matches ? 0 : progress();
@@ -201,7 +202,7 @@ export function TypographyHeroBridge() {
   }, []);
 
   return <section ref={section} className="pd-typography-hero" aria-label="文字から変革へのヒーロー">
-    <div className="pd-typography-hero-panel">
+    <div ref={panel} className="pd-typography-hero-panel">
       <iframe ref={frame} src="/demo-assets/gateway/henkaku-typography-hero.html" title="文字で描く変革" onLoad={() => {
         const child = frame.current?.contentWindow as HeroFrame | null;
         if (child) child.henkakuSetZoom?.(0, true);
